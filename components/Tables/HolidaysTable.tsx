@@ -1,0 +1,136 @@
+import confirmAlert from "@/components/ConfirmAlert";
+import UpdateHolidayModal from "@/components/Modals/UpdateHolidayModal";
+import Select from "@/components/Select";
+import { Db, Holiday } from "@/types/globals";
+import { formatDate } from "@/utils/globals";
+import { MaterialIcons } from "@expo/vector-icons";
+import React, { useMemo } from "react";
+import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { useImmer } from "use-immer";
+
+type Props = {
+  db: Db;
+  holidays: Holiday[] | undefined;
+  refetch: () => void;
+  onDelete: (id: number) => Promise<void>;
+};
+
+const HolidaysTable = ({ db, holidays, refetch, onDelete }: Props) => {
+  const typeOptions = [
+    {
+      label: "All",
+      value: "All",
+    },
+    {
+      label: "Regular Holiday",
+      value: "Regular Holiday",
+    },
+    {
+      label: "Special (Non-Working) Day",
+      value: "Special (Non-Working) Day",
+    },
+  ];
+
+  const allYears = holidays?.map((holiday) => holiday.date.split("-")[0]);
+  const years = [...new Set(allYears)];
+
+  const [type, setType] = useImmer("All");
+  const [year, setYear] = useImmer("All");
+
+  const filteredHolidays = useMemo(() => {
+    if (holidays) {
+      if (type === "All" && year === "All") return holidays;
+
+      return holidays.filter((holiday) => {
+        let isTypeMatched = true;
+        let isYearMatched = true;
+
+        if (type !== "All") isTypeMatched = type === holiday.type;
+        if (year !== "All") isYearMatched = year === holiday.date.split("-")[0];
+
+        return isTypeMatched && isYearMatched;
+      });
+    }
+  }, [holidays, type, year]);
+
+  const getOptions = () => {
+    const options = [{ label: "All", value: "All" }];
+
+    years.forEach((year) => {
+      options.push({ label: year, value: year });
+    });
+
+    return options;
+  };
+
+  return (
+    <>
+      <View className="mb-3 flex-row justify-between">
+        <Select
+          value={type}
+          options={typeOptions}
+          className="w-[69%] border border-[#333]"
+          placeholder="Select Type"
+          onChange={(value) => setType(value)}
+        />
+
+        <Select
+          value={year}
+          options={getOptions()}
+          className="w-[30%] border border-[#333]"
+          placeholder="Select Year"
+          onChange={(value) => setYear(value)}
+        />
+      </View>
+
+      <View className="h-[83%] rounded-md bg-white">
+        {filteredHolidays && filteredHolidays.length > 0 ? (
+          <ScrollView className="p-3" showsVerticalScrollIndicator={true}>
+            {filteredHolidays.map((holiday, index) => (
+              <View
+                key={index}
+                className="flex-row justify-between border-b border-gray-300 py-3"
+              >
+                <View className="w-[69%]">
+                  <Text className="font-b text-base text-[#333]">
+                    {index + 1}. {holiday.name}
+                  </Text>
+
+                  <Text className="font-r">
+                    {formatDate(holiday.date, "MMMM dd, yyyy")}
+                  </Text>
+
+                  <Text className="font-r text-sm text-gray-600">
+                    {holiday.type}
+                  </Text>
+                </View>
+
+                <View className="w-[29%] flex-row items-center justify-end gap-4">
+                  <UpdateHolidayModal
+                    db={db}
+                    holiday={holiday}
+                    refetch={refetch}
+                  />
+
+                  <TouchableOpacity
+                    onPress={() =>
+                      confirmAlert(holiday.id, "Holiday", onDelete)
+                    }
+                  >
+                    <MaterialIcons name="delete" size={20} color="#E53935" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+        ) : (
+          <View className="h-full items-center justify-center">
+            <Text className="font-b">No Holidays Found</Text>
+          </View>
+        )}
+      </View>
+    </>
+  );
+};
+
+export default HolidaysTable;
